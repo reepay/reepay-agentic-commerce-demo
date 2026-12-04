@@ -3,7 +3,7 @@
  */
 
 import { Pool } from 'pg';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import {
   CheckoutSession,
   CheckoutSessionCreateRequest,
@@ -42,7 +42,7 @@ export class SessionManager {
    * Create a new checkout session
    */
   async createSession(request: CheckoutSessionCreateRequest): Promise<CheckoutSession> {
-    const sessionId = `cs_${uuidv4()}`;
+    const sessionId = `cs_${randomUUID()}`;
 
     // Validate and build line items
     const { lineItems, errors, requiresShipping } = await this.validateAndBuildLineItems(request.items);
@@ -407,7 +407,7 @@ export class SessionManager {
     const buyer = request.buyer || session.buyer;
 
     // Create order
-    const orderId = `order_${uuidv4()}`;
+    const orderId = `order_${randomUUID()}`;
     const order: Order = {
       id: orderId,
       checkout_session_id: sessionId,

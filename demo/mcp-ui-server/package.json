@@ -7,22 +7,28 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "NODE_OPTIONS='-r dotenv/config' vite-node src/index.ts"
+    "dev": "NODE_OPTIONS='-r dotenv/config' tsx src/index.ts"
   },
-  "keywords": ["mcp", "mcp-ui", "commerce", "acp"],
+  "keywords": [
+    "mcp",
+    "mcp-ui",
+    "commerce",
+    "acp"
+  ],
   "license": "MIT",
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@mcp-ui/server": "^5.2.0",
     "@modelcontextprotocol/sdk": "^1.16.0",
-    "@xenova/transformers": "^2.17.2",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
-    "express": "^4.17.1"
+    "express": "^4.17.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.12",
     "@types/express": "^4.17.13",
-    "typescript": "^5.2.0",
-    "vite-node": "^1.0.0"
+    "tsx": "^4.21.0",
+    "typescript": "^5.2.0"
   }
 }

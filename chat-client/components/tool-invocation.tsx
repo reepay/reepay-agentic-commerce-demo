@@ -13,8 +13,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { UIResourceRenderer, UIActionResult } from '@mcp-ui/client';
-import type { UseChatHelpers, Message as TMessage } from '@ai-sdk/react';
-import { nanoid } from 'nanoid';
+import type { UIMessage } from 'ai';
+import type { UseChatHelpers } from '@ai-sdk/react';
 
 // Define interfaces for better type safety
 interface HtmlResourceData {
@@ -48,7 +48,7 @@ interface ToolInvocationProps {
   result: any;
   isLatestMessage: boolean;
   status: string;
-  append?: UseChatHelpers['append'];
+  sendMessage?: UseChatHelpers<UIMessage>['sendMessage'];
   messageId: string;
   toolIndex: number;
   onToolInvoked?: (parentMessageId: string, parentToolIndex: number) => void;
@@ -62,7 +62,7 @@ export const ToolInvocation = memo(function ToolInvocation({
   result,
   isLatestMessage,
   status,
-  append,
+  sendMessage,
   messageId,
   toolIndex,
   onToolInvoked,
@@ -205,7 +205,7 @@ export const ToolInvocation = memo(function ToolInvocation({
 
   const handleUiAction = useCallback(
     async (result: UIActionResult) => {
-      if (append) {
+      if (sendMessage) {
         let userMessageContent = '';
         if (result.type === 'tool') {
           userMessageContent = `Call ${result.payload.toolName} with parameters: ${JSON.stringify(
@@ -222,30 +222,26 @@ export const ToolInvocation = memo(function ToolInvocation({
           userMessageContent = result.payload.prompt;
         }
         if (userMessageContent) {
-          const newMessage: TMessage = {
-            id: nanoid(),
-            role: 'user',
-            content: userMessageContent,
+          sendMessage({
+            text: userMessageContent,
             // Mark this message as a tool trigger so it can be hidden in the UI
-            annotations: [{ type: 'tool-trigger' }],
-          };
-
-          append(newMessage);
+            metadata: { toolTrigger: true },
+          });
         }
 
         return Promise.resolve({
           status: 'ok',
-          message: 'User interaction requested via append',
+          message: 'User interaction requested via sendMessage',
         });
       } else {
-        console.warn('append function not available in ToolInvocation for UI action');
+        console.warn('sendMessage function not available in ToolInvocation for UI action');
         return Promise.resolve({
           status: 'error',
-          message: 'Chat context (append) not available for UI action',
+          message: 'Chat context (sendMessage) not available for UI action',
         });
       }
     },
-    [append, messageId, toolIndex, onToolInvoked]
+    [sendMessage, messageId, toolIndex, onToolInvoked]
   );
 
   const renderedHtmlResources = useMemo(() => {
@@ -255,7 +251,6 @@ export const ToolInvocation = memo(function ToolInvocation({
         resource={resourceData}
         htmlProps={{
           style: resourceStyle,
-          className: 'rounded-lg overflow-hidden',
         }}
         onUIAction={handleUiAction}
       />
