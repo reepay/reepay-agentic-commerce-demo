@@ -4,7 +4,7 @@
 
 import { LineItem, Total, Address, Item } from '../models/types';
 import { Product } from '../models/product';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 
 export interface LineItemCalculation {
   base_amount: number;
@@ -41,7 +41,7 @@ export class PricingCalculator {
     const calculation = this.calculateLineItem(product, item.quantity);
 
     return {
-      id: `li_${uuidv4()}`,
+      id: `li_${randomUUID()}`,
       item: {
         id: item.id,
         quantity: item.quantity,

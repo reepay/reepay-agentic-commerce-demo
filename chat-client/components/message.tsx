@@ -1,6 +1,6 @@
 "use client";
 
-import type { Message as TMessage } from "ai";
+import { getToolName, isToolUIPart, type ReasoningUIPart, type UIMessage } from "ai";
 import type { UseChatHelpers } from "@ai-sdk/react";
 import { memo, useCallback, useEffect, useState } from "react";
 import equal from "fast-deep-equal";
@@ -11,14 +11,8 @@ import { SpinnerIcon } from "./icons";
 import { ToolInvocation } from "./tool-invocation";
 import { CopyButton } from "./copy-button";
 
-interface ReasoningPart {
-  type: "reasoning";
-  reasoning: string;
-  details: Array<{ type: "text"; text: string }>;
-}
-
 interface ReasoningMessagePartProps {
-  part: ReasoningPart;
+  part: ReasoningUIPart;
   isReasoning: boolean;
 }
 
@@ -102,15 +96,9 @@ export function ReasoningMessagePart({
           <div className="text-xs text-muted-foreground/70 pl-1 font-medium">
             The assistant&apos;s thought process:
           </div>
-          {part.details.map((detail, detailIndex) =>
-            detail.type === "text" ? (
-              <div key={detailIndex} className="px-2 py-1.5 bg-muted/10 rounded-md border border-border/30">
-                <Markdown>{detail.text}</Markdown>
-              </div>
-            ) : (
-              "<redacted>"
-            ),
-          )}
+          <div className="px-2 py-1.5 bg-muted/10 rounded-md border border-border/30">
+            <Markdown>{part.text}</Markdown>
+          </div>
         </div>
       )}
     </div>
@@ -121,15 +109,15 @@ const PurePreviewMessage = ({
   message,
   isLatestMessage,
   status,
-  append,
+  sendMessage,
   hiddenTools,
   onToolInvoked,
 }: {
-  message: TMessage;
+  message: UIMessage;
   isLoading: boolean;
   status: "error" | "submitted" | "streaming" | "ready";
   isLatestMessage: boolean;
-  append: UseChatHelpers['append'];
+  sendMessage: UseChatHelpers<UIMessage>['sendMessage'];
   hiddenTools?: Set<string>;
   onToolInvoked?: (parentMessageId: string, parentToolIndex: number) => void;
 }) => {
@@ -142,9 +130,7 @@ const PurePreviewMessage = ({
   };
 
   // Check if this message is a tool-trigger message (should be hidden from UI)
-  const isToolTriggerMessage = message.annotations?.some(
-    (annotation: any) => annotation.type === 'tool-trigger'
-  );
+  const isToolTriggerMessage = (message.metadata as { toolTrigger?: boolean } | undefined)?.toolTrigger;
 
   // Don't render tool-trigger messages
   if (isToolTriggerMessage) {
@@ -179,9 +165,26 @@ const PurePreviewMessage = ({
           </div>
         );
         break;
-      case "tool-invocation":
-        const { toolName, state, args } = part.toolInvocation;
-        const result = 'result' in part.toolInvocation ? part.toolInvocation.result : null;
+      case "reasoning":
+        element = (
+          <ReasoningMessagePart
+            key={`message-${i}`}
+            part={part}
+            isReasoning={
+              (message.parts &&
+                status === "streaming" &&
+                i === message.parts.length - 1) ??
+              false
+            }
+          />
+        );
+        break;
+      default: {
+        if (!isToolUIPart(part)) break;
+        const toolName = getToolName(part);
+        const state = part.state.startsWith("output") ? "result" : "call";
+        const args = part.input;
+        const result: any = part.state === "output-available" ? part.output : null;
 
         // Create unique key for this tool invocation
         const toolKey = `${message.id}-${i}`;
@@ -214,7 +217,7 @@ const PurePreviewMessage = ({
             result={result}
             isLatestMessage={isLatestMessage}
             status={status}
-            append={append}
+            sendMessage={sendMessage}
             messageId={message.id}
             toolIndex={i}
             onToolInvoked={onToolInvoked}
@@ -222,23 +225,7 @@ const PurePreviewMessage = ({
           />
         );
         break;
-      case "reasoning":
-        element = (
-          <ReasoningMessagePart
-            key={`message-${i}`}
-            // @ts-expect-error part
-            part={part}
-            isReasoning={
-              (message.parts &&
-                status === "streaming" &&
-                i === message.parts.length - 1) ??
-              false
-            }
-          />
-        );
-        break;
-      default:
-        break;
+      }
     }
 
     if (element) {
@@ -286,8 +273,8 @@ export const Message = memo(PurePreviewMessage, (prevProps, nextProps) => {
   if (prevProps.status !== nextProps.status) return false;
   if (prevProps.isLoading !== nextProps.isLoading) return false;
   if (prevProps.isLatestMessage !== nextProps.isLatestMessage) return false;
-  if (prevProps.append !== nextProps.append) return false;
-  if (prevProps.message.annotations !== nextProps.message.annotations) return false;
+  if (prevProps.sendMessage !== nextProps.sendMessage) return false;
+  if (prevProps.message.metadata !== nextProps.message.metadata) return false;
   if (prevProps.hiddenTools !== nextProps.hiddenTools) return false;
   if (prevProps.onToolInvoked !== nextProps.onToolInvoked) return false;
   // if (prevProps.message.id !== nextProps.message.id) return false;

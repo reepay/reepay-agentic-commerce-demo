@@ -8,9 +8,9 @@ cleanup() {
     # Kill all child processes
     pkill -P $$ 2>/dev/null
 
-    # Force kill tsx and vite-node processes
+    # Force kill tsx processes
     pkill -9 -f "tsx watch" 2>/dev/null
-    pkill -9 -f "vite-node" 2>/dev/null
+    pkill -9 -f "tsx src/index.ts" 2>/dev/null
     pkill -9 -f concurrently 2>/dev/null
 
     # Stop docker containers

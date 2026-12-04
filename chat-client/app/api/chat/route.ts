@@ -1,6 +1,14 @@
 import { model, type modelID } from '@/ai/providers';
-import { smoothStream, streamText, type UIMessage } from 'ai';
-import { appendResponseMessages } from 'ai';
+import {
+  consumeStream,
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  isStepCount,
+  smoothStream,
+  streamText,
+  toUIMessageStream,
+  type UIMessage,
+} from 'ai';
 import { nanoid } from 'nanoid';
 import { initializeMCPClients, type MCPServerConfig } from '@/lib/mcp-client';
 
@@ -51,7 +59,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: model.languageModel(selectedModel),
-    system: `You are a helpful assistant with access to a variety of tools.
+    instructions: `You are a helpful assistant with access to a variety of tools.
 
     Today's date is ${new Date().toISOString().split('T')[0]}.
 
@@ -70,9 +78,9 @@ export async function POST(req: Request) {
     - Use the tools to answer the user's question.
     - If you don't know the answer, use the tools to find the answer or say you don't know.
     `,
-    messages,
+    messages: await convertToModelMessages(messages),
     tools,
-    maxSteps: 20,
+    stopWhen: isStepCount(20),
     providerOptions: {
       google: {
         thinkingConfig: {
@@ -90,10 +98,10 @@ export async function POST(req: Request) {
       delayInMs: 5, // optional: defaults to 10ms
       chunking: 'line', // optional: defaults to 'word'
     }),
-    onError: (error) => {
+    onError: ({ error }) => {
       console.error(JSON.stringify(error, null, 2));
     },
-    async onFinish() {
+    async onEnd() {
       responseCompleted = true;
 
       // Clean up resources - now this just closes the client connections
@@ -114,21 +122,24 @@ export async function POST(req: Request) {
     }
   });
 
-  result.consumeStream();
   // Add chat ID to response headers so client can know which chat was created
-  return result.toDataStreamResponse({
-    sendReasoning: true,
+  return createUIMessageStreamResponse({
     headers: {
       'X-Chat-ID': id,
     },
-    getErrorMessage: (error) => {
-      if (error instanceof Error) {
-        if (error.message.includes('Rate limit')) {
-          return 'Rate limit exceeded. Please try again later.';
+    stream: toUIMessageStream({
+      stream: result.stream,
+      sendReasoning: true,
+      onError: (error) => {
+        if (error instanceof Error) {
+          if (error.message.includes('Rate limit')) {
+            return 'Rate limit exceeded. Please try again later.';
+          }
         }
-      }
-      console.error(error);
-      return 'An error occurred.';
-    },
+        console.error(error);
+        return 'An error occurred.';
+      },
+    }),
+    consumeSseStream: consumeStream,
   });
 }

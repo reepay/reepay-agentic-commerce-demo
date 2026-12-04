@@ -1,4 +1,5 @@
-import type { Message as TMessage, UseChatHelpers } from "@ai-sdk/react";
+import { isToolUIPart, type UIMessage } from "ai";
+import type { UseChatHelpers } from "@ai-sdk/react";
 import { Message } from "./message";
 import { useScrollToBottom } from "@/lib/hooks/use-scroll-to-bottom";
 import { useState, useCallback, useEffect, useRef } from "react";
@@ -7,12 +8,12 @@ export const Messages = ({
   messages,
   isLoading,
   status,
-  append,
+  sendMessage,
 }: {
-  messages: TMessage[];
+  messages: UIMessage[];
   isLoading: boolean;
   status: "error" | "submitted" | "streaming" | "ready";
-  append: UseChatHelpers['append'];
+  sendMessage: UseChatHelpers<UIMessage>['sendMessage'];
 }) => {
   const [containerRef, endRef] = useScrollToBottom();
   const [hiddenTools, setHiddenTools] = useState<Set<string>>(new Set());
@@ -35,8 +36,8 @@ export const Messages = ({
 
     for (const message of messages) {
       if (message.role === 'assistant' && message.parts) {
-        message.parts.forEach((part: any, index: number) => {
-          if (part.type === 'tool-invocation') {
+        message.parts.forEach((part, index) => {
+          if (isToolUIPart(part)) {
             allToolInvocations.push({ messageId: message.id, toolIndex: index });
           }
         });
@@ -85,7 +86,7 @@ export const Messages = ({
             isLoading={isLoading}
             message={m}
             status={status}
-            append={append}
+            sendMessage={sendMessage}
             hiddenTools={hiddenTools}
             onToolInvoked={handleToolInvoked}
           />

@@ -1,4 +1,4 @@
-import { pipeline, Pipeline } from '@xenova/transformers';
+import { pipeline, type FeatureExtractionPipeline } from '@huggingface/transformers';
 import { ProductFeedService } from './ProductFeedService.js';
 
 interface Product {
@@ -25,7 +25,7 @@ interface ProductWithEmbedding {
 }
 
 export class ProductSearchService {
-  private embeddingModel: Pipeline | null = null;
+  private embeddingModel: FeatureExtractionPipeline | null = null;
   private productVectors: ProductWithEmbedding[] = [];
   private isInitialized = false;
   private productFeedService: ProductFeedService;

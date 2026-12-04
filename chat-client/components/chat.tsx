@@ -2,12 +2,12 @@
 
 import { defaultModel, type modelID } from "@/ai/providers";
 import { useChat } from "@ai-sdk/react";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Textarea } from "./textarea";
 import { ProjectOverview } from "./project-overview";
 import { Messages } from "./messages";
 import { toast } from "sonner";
-import { useRouter, useParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import { getUserId } from "@/lib/user-id";
 import { useLocalStorage } from "@/lib/hooks/use-local-storage";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,7 +24,6 @@ interface ChatData {
 }
 
 export default function Chat() {
-  const router = useRouter();
   const params = useParams();
   const chatId = params?.id as string | undefined;
   const queryClient = useQueryClient();
@@ -85,22 +84,12 @@ export default function Chat() {
   //   }
   // }, [error]);
   
-  // Prepare initial messages from query data
-  const initialMessages = useMemo(() => {
-    return [];
-  }, []);
-  
-  const { messages, input, handleInputChange, handleSubmit, status, stop, append } =
+  const [input, setInput] = useState("");
+  const effectiveChatId = chatId || generatedChatId; // Use generated ID if no chatId in URL
+
+  const { messages, sendMessage: send, status, stop } =
     useChat({
-      id: chatId || generatedChatId, // Use generated ID if no chatId in URL
-      initialMessages,
-      maxSteps: 20,
-      body: {
-        selectedModel,
-        mcpServers: mcpServersForApi,
-        chatId: chatId || generatedChatId, // Use generated ID if no chatId in URL
-        userId,
-      },
+      id: effectiveChatId,
       experimental_throttle: 500,
       onFinish: () => {
         // Invalidate the chats query to refresh the sidebar
@@ -118,24 +107,29 @@ export default function Chat() {
       },
     });
     
+  // Send the current model, MCP servers and user with every request
+  const sendMessage = useCallback<typeof send>(
+    (message, options) =>
+      send(message, {
+        ...options,
+        body: { selectedModel, mcpServers: mcpServersForApi, chatId: effectiveChatId, userId },
+      }),
+    [send, selectedModel, mcpServersForApi, effectiveChatId, userId]
+  );
+
   // Custom submit handler
   const handleFormSubmit = useCallback((e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
-    if (!chatId && generatedChatId && input.trim()) {
-      // If this is a new conversation, redirect to the chat page with the generated ID
-      const effectiveChatId = generatedChatId;
-      
-      // Submit the form
-      handleSubmit(e);
-      
-      // Redirect to the chat page with the generated ID
-      router.push(`/chat/${effectiveChatId}`);
-    } else {
-      // Normal submission for existing chats
-      handleSubmit(e);
+    if (!input.trim()) return;
+
+    sendMessage({ text: input });
+    setInput("");
+
+    if (!chatId && generatedChatId) {
+      // Show the chat URL without remounting Chat, which would drop the streaming messages
+      window.history.replaceState({}, "", `/chat/${generatedChatId}`);
     }
-  }, [chatId, generatedChatId, input, handleSubmit, router]);
+  }, [chatId, generatedChatId, input, sendMessage]);
 
   const isLoading = status === "streaming" || status === "submitted";
 
@@ -151,7 +145,7 @@ export default function Chat() {
             <Textarea
               selectedModel={selectedModel}
               setSelectedModel={setSelectedModel}
-              handleInputChange={handleInputChange}
+              handleInputChange={(e) => setInput(e.target.value)}
               input={input}
               isLoading={isLoading}
               status={status}
@@ -162,7 +156,7 @@ export default function Chat() {
       ) : (
         <>
           <div className="flex-1 overflow-y-auto min-h-0 pb-2">
-            <Messages messages={messages} isLoading={isLoading} status={status} append={append} />
+            <Messages messages={messages} isLoading={isLoading} status={status} sendMessage={sendMessage} />
           </div>
           <form
             onSubmit={handleFormSubmit}
@@ -171,7 +165,7 @@ export default function Chat() {
             <Textarea
               selectedModel={selectedModel}
               setSelectedModel={setSelectedModel}
-              handleInputChange={handleInputChange}
+              handleInputChange={(e) => setInput(e.target.value)}
               input={input}
               isLoading={isLoading}
               status={status}
